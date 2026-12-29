@@ -1,0 +1,21 @@
+
+> motorworks@1.0.0-rc.1 build
+> tsc && vite build && node pack.mjs
+
+vite v7.3.1 building client environment for production...
+transforming...
+✓ 1683 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                          0.80 kB │ gzip:  0.46 kB
+dist/assets/montserrat-latin-900-italic-Drco3BKl.woff2  18.62 kB
+dist/assets/montserrat-latin-800-normal-axpkC1rd.woff2  19.01 kB
+dist/assets/montserrat-latin-900-italic-B59aVta_.woff   20.25 kB
+dist/assets/montserrat-latin-800-normal-C3dfDxXV.woff   20.66 kB
+dist/assets/inter-latin-500-normal-Cerq10X2.woff2       24.27 kB
+dist/assets/inter-latin-700-normal-Yt3aPRUw.woff2       24.36 kB
+dist/assets/inter-latin-500-normal-BL9OpVg8.woff        31.28 kB
+dist/assets/inter-latin-700-normal-BLAVimhd.woff        31.32 kB
+dist/assets/index-BWA5u5Yi.css                          13.86 kB │ gzip:  4.35 kB
+dist/assets/index-CVks_kXy.js                           58.48 kB │ gzip: 25.08 kB
+✓ built in 2.50s

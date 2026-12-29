@@ -1,0 +1,1 @@
+{"name":"MOTORWORKS","short_name":"Motorworks","description":"Build a garage, diagnose cars and tune your projects.","display":"standalone","background_color":"#101011","theme_color":"#131313","start_url":"./","scope":"./","icons":[{"src":"./icon192.png","sizes":"192x192","type":"image/png"},{"src":"./icon512.png","sizes":"512x512","type":"image/png"}]}

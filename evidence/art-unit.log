@@ -1,0 +1,26 @@
+
+> motorworks@1.0.0-rc.1 test
+> node --test tests/*.mjs
+
+✔ fresh opening, three real invoices, one payout each, rating and growth (15.156824ms)
+✔ same scan, stable observations, costly rework, failure and recovery (1.854135ms)
+✔ all templates usable with required tools and compatible model (7.046589ms)
+✔ service minutes cap and next day resume, no unlocked advanced work early (0.527619ms)
+✔ market and project accounting with single purchase and sale (2.063852ms)
+✔ parts, compound stats, dyno relationship, preview, persistence (27.666252ms)
+✔ employee qualification, reservation, payroll and XP, reopen and rollback (8.548752ms)
+✔ overnight carry, no simulated day credit, off-duty pause and seeded error (3.038006ms)
+✔ central zone DST, multi-day idle, host timezone independent (6.727497ms)
+✔ unpaid or underpaid workers warn and resign, no free labor (3.147191ms)
+✔ late shop can earn through limited appointments, finite time and reserved orders (3.792748ms)
+✔ corruption and unsupported save versions rejected before replacement (4.555912ms)
+✔ qualifications and task cost cannot be bypassed through a day change (2.093727ms)
+✔ initial v1 export loads after diagnostic tier field was added (3.434936ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 688.602524

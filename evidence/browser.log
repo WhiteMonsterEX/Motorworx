@@ -1,0 +1,5 @@
+timing {'paint': [['first-paint', 76], ['first-contentful-paint', 76]], 'transfer': 217535}
+matrix and playthrough passed
+offline, recovery, export & restore passed
+market-to-sale via touch passed
+two tabs, double click and standalone passed
