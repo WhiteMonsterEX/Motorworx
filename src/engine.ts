@@ -25,6 +25,7 @@ export type Run = {
   day: number;
 };
 export type Car = {
+  bench?: import("./service.ts").Bench;
   id: number;
   m: number;
   miles: number;
@@ -413,7 +414,7 @@ export function start(s: State, j: Job) {
   );
   j.bay = bay;
 }
-function authorize(s: State, c: Car) {
+export function authorize(s: State, c: Car) {
   const j = s.jobs.find((j) => j.car === c);
   check(
     j ? j.bay >= 0 && !j.who : s.cars.includes(c) && freeBay(s, c) >= 0,
@@ -467,9 +468,15 @@ export function repair(s: State, c: Car, i: number) {
   c.tried.push(i);
   c.log.unshift("Fitted " + faults[i].name);
 }
+export const installationDue = (c: Car) =>
+  !!c.tried.length &&
+  !c.verified &&
+  !!c.log
+    .find((l) => /^(Fitted |Verification failed|Verified )/.test(l))
+    ?.startsWith("Fitted ");
 export function verify(s: State, c: Car) {
   authorize(s, c);
-  check(!c.verified && c.tried.length > 0 && c.log[0].startsWith("Fitted"));
+  check(installationDue(c) && (c.bench?.loose ?? -1) === -1);
   labor(s, c, 6);
   c.verified = c.fixed = c.tried.includes(c.fault);
   c.log.unshift(
@@ -480,7 +487,9 @@ export function verify(s: State, c: Car) {
   if (c.fixed) c.wear = c.wear.map((x) => cap(x + 5));
 }
 export const invoice = (j: Job) =>
-  quote(j) + (prepaid(j) ? 0 : Math.round(defect(j.car).cost * 115));
+  j.car.bench?.machined && j.car.fault === 13
+    ? quote(j) + 1800
+    : quote(j) + (prepaid(j) ? 0 : Math.round(defect(j.car).cost * 115));
 export function close(s: State, j: Job, ok: boolean, auto = false) {
   const c = j.car,
     f = defect(c),
@@ -495,6 +504,7 @@ export function close(s: State, j: Job, ok: boolean, auto = false) {
         5 -
           delay / 100 -
           Math.max(0, c.tried.length - 1) * 0.85 -
+          Math.min(0.6, (c.bench?.retries ?? 0) * 0.12) -
           (s.day - j.day) * 0.15,
         2,
         5,

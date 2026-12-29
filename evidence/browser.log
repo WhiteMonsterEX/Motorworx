@@ -1,4 +1,4 @@
-timing {'paint': [['first-paint', 76], ['first-contentful-paint', 76]], 'transfer': 217535}
+timing {'paint': [['first-paint', 268], ['first-contentful-paint', 1192]], 'transfer': 413458}
 matrix and playthrough passed
 offline, recovery, export & restore passed
 market-to-sale via touch passed

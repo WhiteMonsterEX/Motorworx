@@ -19,7 +19,7 @@ console.log(JSON.stringify(list))
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=os.getenv('CHROME'),args=['--no-sandbox'])
  a=b.new_page(viewport={'width':390,'height':844})
- a.goto(Path('Motorworks-Staging.html').resolve().as_uri(),wait_until='networkidle')
+ a.goto(Path('Motorworks-v1.1-Staging.html').resolve().as_uri(),wait_until='networkidle')
  for m,s in enumerate(json.loads(fixture)):
   a.evaluate("(s)=>localStorage.setItem('motorworks.rc1',JSON.stringify(s))",s)
   a.reload(wait_until='domcontentloaded')

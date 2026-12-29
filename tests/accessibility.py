@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=os.getenv('CHROME'),args=['--no-sandbox'])
  a=b.new_page(viewport={'width':390,'height':844},has_touch=True)
- a.goto(pathlib.Path('Motorworks-Staging.html').resolve().as_uri(),wait_until='networkidle')
+ a.goto(pathlib.Path('Motorworks-v1.1-Staging.html').resolve().as_uri(),wait_until='networkidle')
  a.add_script_tag(path=os.environ['AXE_JS'])
  critical=0
  for dest in ['','Repair orders','Technicians','Shop management','Market','Parts','Workshop','Dyno','Jobs','Misfire','Accept order']:

@@ -1,3 +1,4 @@
+import { validateBench } from "./service.ts";
 import { fresh, check, localMinute, type State } from "./engine.ts";
 import { models, faults, parts } from "./data.ts";
 export const key = "motorworks.rc1",
@@ -120,6 +121,7 @@ export function decode(raw: string) {
 
   check(s.cars.length ? s.cars.some((c) => c.id === s.active) : s.active === 0);
   for (const c of cars) {
+    if (c.bench) validateBench(c.bench);
     if (c.diagnosticTier == null) c.diagnosticTier = 0;
     check(integers(c.diagnosticTier) && c.diagnosticTier < s.bays);
     check(

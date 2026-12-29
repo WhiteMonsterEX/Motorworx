@@ -1,6 +1,24 @@
 # Staging acceptance • December 29, 2026
 
-Private local build 1.0 RC1. No public release. This report follows the original acceptance checklist in order. PASS covers the named tests in this environment. It does not establish compatibility with every mobile browser. Raw logs are in evidence/. Runnable tests are in tests/.
+Private local build 1.1 RC1. No public release. This report follows the original acceptance checklist in order. PASS covers the named tests in this environment. It does not establish compatibility with every mobile browser. Raw logs are in evidence/. Runnable tests are in tests/.
+
+## 1.1 review
+
+The pre-change snapshot is tagged locally as backup/v1.0-validated. The archive includes the prior portable HTML, source and PWA. Version 1.1 stays on a local staging branch. The existing public site was not changed.
+
+| Area | Result | Reproduction and evidence |
+|---|---|---|
+| Oil service | PASS | tests/pilot.py reloads after draining and completes the oil change. tests/compact.py uses an excessive plug load and incorrect filter at 320 × 568. Both leaks block engine start. A $3 washer and $7 filter exchange bring the kit outlay to $29. tests/workbay.mjs covers wrong grade, fill quantity, single kit use and partial saves. |
+| Brakes | PASS | The pilot removes the wheel, measures pad lining, reads rotor runout, rotates the probe and checks caliper movement. The fixture has 24.20 mm of disc material before machining and 23.60 mm after. Minimum remaining thickness is 22.00 mm. The domain tests reject an unsafe cut and require correction of bad mounting. |
+| Engine | PASS | The pilot reads P0302, performs a coil swap, checks plug gap, fits the repair and retests. The longer browser run deliberately buys an incorrect part and verifies the complaint persists before correction. |
+| Repair catalog | PASS | All 30 non-oil cases are tested through the domain workflow with a measured reading, equipment, fitting, save round trip, verification, changed reading and invoice. The oil workflow has separate tests. Browser coverage samples the starter orders, supplied filter and a project vehicle. |
+| Controls and education | PASS | Select a marked part, open the book and compare the reading with its reference. The magnifier opens close inspection. The gallery contains component, tool, scan, adjustment and wear views. Misdiagnosis costs parts and time. Rework can reduce a rating. |
+| Presentation and sound | PASS | Rendered snapshots show the garage, workshop, service views and chart. Motion uses CSS and short transitions. One pilot uses standard motion, another run uses reduced motion. The pilot checks mute and channel-level persistence. Synthesized effects begin on interaction. No physical audio quality or volume assessment was performed. |
+| Save recovery | PASS | Version 1 imports, previous-checkpoint recovery, mid-service reload, corrupted state rejection, concurrent submission and signed-off invoices are covered by the tests below. Simulation fields keep their prior IDs. |
+
+### Review screenshots
+
+Open the PNGs in the screens folder. Oil-tools, Oil-drain, Oil-fill and Oil-level show the oil sequence. Brakes-pads, Brakes-rotor, Brakes-dial, Brakes-slide and Brakes-refinish follow brake inspection through the lathe. Engine-scan, Engine-coil and Engine-plug show the ignition diagnosis. Engine-desktop shows the wide layout. Numbered screenshots cover the eight reference areas.
 
 ## Gameplay and economy
 
@@ -43,14 +61,22 @@ Private local build 1.0 RC1. No public release. This report follows the original
 | 25 | PASS | Chromium touch taps complete owner work, mistakes, hiring, vehicle trading and parts workflows. CSS includes safe-area insets. Empty, unavailable and save error states implemented. Physical notch behavior remains untested. |
 | 26 | PASS | Chromium parsed the manifest with zero installability errors. Isolated cache update activated after closing the old page, removed the old cache, and preserved the same seed offline. Initial schema-1 diagnostic field migration tested. |
 | 27 | PASS | Production browser run checks page errors, console errors and visible images. axe-core 4.11 returned no violations across 11 sampled views. Reduced motion enabled in test context. Performance below. |
-| 28 | PASS | Strict TypeScript, Vite and packaging succeeded. All 14 Node tests passed. Touch, offline, update, shift, fleet and accessibility runs passed. See README for commands. |
+| 28 | PASS | Strict TypeScript, Vite and packaging succeeded. All 21 Node tests passed. Touch, offline, update, shift, fleet and accessibility runs passed. See README for commands. |
 
 ## Measurements and limitations
 
-Node 24.24.0, Chromium 141 headless, Python Playwright 1.62.0. A 390px local run reported 76 ms first contentful paint and 217,535 bytes of resource transfers in its initial timing snapshot. This is an unthrottled loopback sample, excluding the document and background service-worker cache downloads. The complete PWA occupies about 3.0 MB and the portable HTML about 3.77 MB.
+Node 24.24.0, headless Chromium 141 and Python Playwright 1.62.0. The timing line in evidence/browser.log records a 390 px loopback load with a 413,458-byte initial resource snapshot and 1,192 ms first contentful paint. Startup timings vary under concurrent test load. Transfers exclude the document and background service worker cache. The full PWA is about 3.85 MB and the portable HTML about 5.04 MB.
 
 - NOT TESTED on physical phones, Safari, Firefox, home-screen launch on a device, screen readers, or a throttled mobile network. Use a current Chromium browser for review.
 - The six-car catalog has 28 diagnostic causes and three routine services. Each case has one underlying issue. Upgrades include 27 modifications and 31 service items. The exterior choices are four wraps, graphite wheels and ride-height kits. There is no separate body-kit range. Small original-color edges can show near reflective trim. Parts share family photos. Dyno uses the modified garage view with a live graph instead of dedicated roller imagery.
 - Performance and diagnostic readings are game models. Pulls are deterministic and do not model measurement noise. Each technician handles one manually assigned order at a time. Bad staff outcomes are resolved as a failed order with a comeback charge. No automatic queue dispatch.
-- Full-length captures move fixed navigation to the end of the page and hide brief notifications for legibility. Normal viewport screenshots retain the actual fixed controls. Screenshots document staging saves, not the initial state on every screen.
+- Full-length browser captures move fixed navigation to the end of the page and hide brief notifications for legibility. Normal viewport screenshots retain the actual fixed controls. Screenshots document staging saves, not the initial state on every screen.
 - Local saves depend on browser storage and file origin. There is no cloud recovery, server clock or tamper resistance. Multi-tab serialization uses Web Locks when available. Export before relocating the HTML or switching devices. The balance pass used a scripted opening, first hire and late fixture, not a multi-week economy study.
+- Touch emulation uses real browser tap events. The 360 × 640 gesture test drags the native slider to 30 Nm, adjusts it to 28 and checks the saved plug setting. Longer playthroughs set slider values with input events. No hardware gesture latency or sustained frame-rate claims are made.
+- Inspection photos are shared across vehicles. The gauges, measurements, service specs and repair tolerances are simulated. Tool actions use compact interactions. They do not represent complete real-world repair procedures.
+
+## Package checks
+
+All 57 v1.0 WebP assets matched the pre-change archive byte for byte. The HTML embeds all 95 WebPs. Portable build SHA-256 is e7464ee6de47d21a23d820518114b86a1c4c8c2baa6580d6a5fc769fbbbacb90.
+
+The short portrait suite caught an incorrect return to the leak view when replacing a mismatched filter. The correction keeps the strap and exchange view active. The retest verified both leaks, the blocked start, both corrective operations and the final invoice.

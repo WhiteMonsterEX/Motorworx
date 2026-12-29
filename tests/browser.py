@@ -23,9 +23,19 @@ with sync_playwright() as p:
  def click(label,sel='button',n=0):
   a.wait_for_timeout(155)
   el=a.locator(sel,has_text=label).nth(n)
-  try:el.tap(timeout=3100);a.wait_for_timeout(100)
+  try:el.tap(timeout=3100);a.wait_for_timeout(155)
   except:
    print(a.locator('body').inner_text(),errors,flush=True);raise
+ def adjust(n):
+  a.locator('#load').evaluate("(e,n)=>{e.value=n;e.dispatchEvent(new Event('input',{bubbles:true}))}",n)
+ def oil():
+  click('Drain plug');click('Ratchet');adjust(28);click('Seat plug')
+  click('Filter','.pin button');click('Filter strap');click('F16')
+  click('Oil cap');click('5W-30');adjust(37);click('Pour oil')
+  click('Dipstick');click('Lamp');click('Inspect seals');click('Plug seal');click('Filter seal');click('Start engine')
+ def repair(fault):
+  name,tool,torque={3:('Coil','Grip tool',10),4:('Plug','Plug socket',22),13:('Rotor','Dial gauge',56),14:('Pads','Pad gauge',32),15:('Caliper','Grip tool',24),1:('Airbox','Lamp',6)}[fault]
+  click(name,'.pin button');click(tool,'.tray button');click('Replace');adjust(torque);click('Install part');click('Check operation' if fault==1 else 'Refit & road' if fault>=13 else 'Start & retest')
  def state():return a.evaluate("JSON.parse(localStorage['motorworks.rc1'])")
  def snap(name,full=False):
   a.wait_for_timeout(155)
@@ -50,37 +60,35 @@ with sync_playwright() as p:
  click('Workshop','nav button');matrix('02-workshop')
  click('Forged wheels');snap('preview')
  assert not state()['cars'][0]['mods']
- click('Install ·');a.wait_for_timeout(180)
+ click('Install ·', 'main button');click('Chassis','.pose button');a.wait_for_timeout(180)
  assert state()['cars'][0]['mods']['wheels']==0
  a.reload(wait_until='networkidle');snap('installed')
  click('Workshop','nav button');click('Forged wheels');click('Remove to')
  assert state()['stock'][0]==1
- click('Exterior');click('Lagoon blue');click('Install ·');a.wait_for_timeout(100)
+ click('Exterior');click('Lagoon blue');click('Install ·', 'main button');click('Body','.pose button');a.wait_for_timeout(155)
  a.reload(wait_until='networkidle');assert state()['cars'][0]['mods']['paint']==11
  snap('wrap')
  click('Workshop','nav button');click('Dyno');click('Run dyno');click('Rename selected')
  a.locator('#rename').fill('Baseline');click('Save name')
- click('Workshop','nav button');click('Engine');click('Cold air intake');click('Install ·');click('Dyno');click('Run dyno')
+ click('Workshop','nav button');click('Engine','.cats button');click('Cold air intake');click('Install ·', 'main button');click('Engine','.pose button');click('Dyno');click('Run dyno')
  matrix('06-dyno');assert state()['cars'][0]['runs'][1]['name']=='Baseline'
  click('Market','nav button');matrix('04-market')
  click('Parts','.tabs button');matrix('05-parts')
  a.locator('#search').fill('tires');click('Sport tires');click('Buy for inventory')
  assert state()['stock'][7]==1
  click('Jobs','nav button');matrix('jobs')
- click('Oil & filter');click('Accept order');click('Perform');click('Oil & filter','dialog button');click('Fit part');click('Verify repair');click('Close invoice')
+ click('Oil & filter');click('Accept order');oil();click('Close invoice')
  assert state()['done']==1
- click('Misfire');click('Accept order');click('OBD-II');click('Run test')
+ click('Misfire');click('Accept order');click('OBD-II')
  matrix('03-diagnostics')
  fault=state()['jobs'][0]['car']['fault']
- right,wrong=('Ignition coil','Spark plugs') if fault==3 else ('Spark plugs','Ignition coil')
- click('Propose repair');click(wrong,'dialog button');click('Fit part');click('Verify repair')
+ repair(7-fault)
  assert not state()['jobs'][0]['car']['verified']
- click('Propose repair');click(right,'dialog button');click('Fit part');click('Verify repair');click('Close invoice')
- click('Brakes');click('Accept order');click('Rotor runout');click('Run test')
- fault=state()['jobs'][0]['car']['fault']
- click('Propose repair');click({13:'Front rotors',14:'Pad set',15:'Slide pins'}[fault],'dialog button');click('Fit part');click('Verify repair');click('Close invoice')
+ repair(fault);click('Close invoice')
+ click('Brakes');click('Accept order');click('Wheel');click('Impact')
+ repair(state()['jobs'][0]['car']['fault']);click('Close invoice')
  assert state()['done']==3
- click('End service day');click('Start day');click('Air filter');click('Accept order');click('Perform');click('Air filter','dialog button');click('Fit part');click('Verify repair');click('Close invoice')
+ click('End service day');click('Start day');click('Air filter');click('Accept order');repair(1);click('Close invoice')
  click('Technicians');click('Hire technician');click('Lube technician');click('Hire technician','dialog button')
  assert len(state()['staff'])==1
  matrix('08-technicians');click('Alex Morgan');snap('staff',True)
@@ -100,7 +108,7 @@ with sync_playwright() as p:
  ctx.set_offline(False)
  print('offline, recovery, export & restore passed',flush=True)
  a.evaluate('localStorage.clear()');a.reload(wait_until='networkidle')
- click('Jobs','nav button');click('Oil & filter');click('Accept order');click('Perform');click('Oil & filter','dialog button');click('Fit part');click('Verify repair')
+ click('Jobs','nav button');click('Oil & filter');click('Accept order');oil()
  other=ctx.new_page();hook(other);other.goto(url,wait_until='networkidle')
  other.locator('nav button',has_text='Jobs').tap();other.wait_for_timeout(250);other.locator('button',has_text='Oil & filter').tap();other.wait_for_timeout(250)
  for tab in [a,other]:tab.evaluate('''()=>{const el=document.querySelector("main .primary");setTimeout(()=>{el.click();el.click()},110)}''')
@@ -112,13 +120,13 @@ with sync_playwright() as p:
  assert len(state()['cars'])==2
  click('Inspect vehicle');click('Diagnose complaint')
  case=state()['cars'][1]['fault']
- part={3:'Ignition coil',4:'Spark plugs',13:'Front rotors',14:'Pad set',15:'Slide pins'}[case]
- click('Propose repair');click(part,'dialog button');click('Fit part');click('Verify repair');click('Back to garage')
+ if case>=13:click('Wheel');click('Impact')
+ repair(case);click('Back to garage')
  click('Inspect vehicle');click('Sell vehicle');click('Confirm sale')
  assert len(state()['cars'])==1 and len(state()['market'])==2
  print('market-to-sale via touch passed')
- a.goto(pathlib.Path('Motorworks-Staging.html').resolve().as_uri(),wait_until='networkidle')
- click('Workshop','nav button');click('Street coilovers');click('Install ·');a.wait_for_timeout(200)
+ a.goto(pathlib.Path('Motorworks-v1.1-Staging.html').resolve().as_uri(),wait_until='networkidle')
+ click('Workshop','nav button');click('Street coilovers');click('Install ·', 'main button');click('Chassis','.pose button');a.wait_for_timeout(200)
  a.reload(wait_until='networkidle');assert state()['cars'][0]['mods']['suspension']==1
  snap('standalone')
  print('two tabs, double click and standalone passed',flush=True)

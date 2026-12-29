@@ -20,11 +20,12 @@ self.onfetch=e=>{if(e.request.method==='GET')e.respondWith(caches.open(key).then
 `,
 );
 const data = (f, t) => "data:" + t + ";base64," + read(f).toString("base64");
-const font = (f) => data("./assets/" + f, "font/woff2");
+const font = (f) =>
+  data("./assets/" + f, f.endsWith("woff2") ? "font/woff2" : "font/woff");
 const css = read(files.find((f) => f.endsWith(".css")))
   .toString()
   .replace(
-    /url\((?:\.\/)?([^()\/]+\.woff2)\)/g,
+    /url\((?:\.\/)?([^()\/]+\.woff2?)\)/g,
     (_, f) => "url(" + font(f) + ")",
   );
 const imgs = Object.fromEntries(
@@ -49,4 +50,4 @@ const html = read("index.html")
       js.replaceAll("</script", "<\\/script") +
       "</script></body>",
   );
-fs.writeFileSync("Motorworks-Staging.html", html);
+fs.writeFileSync("Motorworks-v1.1-Staging.html", html);

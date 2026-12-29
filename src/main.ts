@@ -4,6 +4,9 @@ import "@fontsource/montserrat/latin-900-italic.css";
 import "@fontsource/inter/latin-500.css";
 import "@fontsource/inter/latin-700.css";
 import "./style.css";
+import "./finish.css";
+import * as B from "./service.ts";
+import { cue, mixer, muted, toggle } from "./sound.ts";
 import {
   Warehouse,
   ClipboardList,
@@ -55,7 +58,7 @@ import type { Car, State, Job, Tech } from "./engine.ts";
 function embed(t: string) {
   const images = (window as Window & { ART?: Record<string, string> }).ART;
   return images
-    ? t.replace(/\.\/art\/[cpedm]\d+\.webp/g, (k) => images[k] || k)
+    ? t.replace(/\.\/art\/[a-z]\d+\.webp/g, (k) => images[k] || k)
     : t;
 }
 const $ = <T extends HTMLElement = HTMLElement>(id: string) =>
@@ -157,8 +160,9 @@ const act =
 let lastAction = 0;
 document.addEventListener("click", (ev) => {
   const target = (ev.target as HTMLElement).closest("button");
-  if (!target || busy || window.performance.now() - lastAction < 200) return;
+  if (!target || busy || window.performance.now() - lastAction < 80) return;
   lastAction = window.performance.now();
+  cue("click");
   actions[+target.dataset.id!]?.();
 });
 function toast(t: string) {
@@ -191,17 +195,23 @@ function ask(title: string, body: string, cta: string, fn: () => void) {
 function go(page: string, id = 0, tab = false) {
   if (tab) stack = [];
   else if (page !== screen) stack.push({ screen, selected, y: scrollY });
+  fitting = false;
+  resetBench();
   screen = page;
   selected = id;
   previewId = -1;
+  fitting = false;
   runId = 0;
   draw(true);
 }
 function back() {
+  fitting = false;
+  resetBench();
   let last = stack.pop();
   screen = last?.screen || "Garage";
   selected = last?.selected || 0;
   previewId = -1;
+  fitting = false;
   draw();
   window.scrollTo(0, last?.y || 0);
 }
@@ -215,8 +225,100 @@ const split = (left: string, right: string) =>
   "</div>" +
   wrap(right) +
   "</div>";
+const air =
+  '<div class="air" aria-hidden="true">' +
+  Array.from(
+    { length: 18 },
+    (_, i) =>
+      `<i style="left:${(i * 13) % 90}%;top:${(i * 29) % 84}%;animation-delay:-${i * 0.61}s"></i>`,
+  ).join("") +
+  "</div>";
+let fitting = false;
+function zones(c: Car) {
+  if (screen !== "Workshop" && screen !== "Inspect") return "";
+  const inspect = screen === "Inspect";
+  if (!inspect && previewId >= 0 && !fitting) return "";
+  const pos = [
+    [76, 46],
+    [51, 73],
+    [21, 55],
+    [48, 25],
+  ];
+  return pos
+    .map(([x, y], k) =>
+      point(
+        x,
+        y,
+        ["Engine", "Chassis", "Body", "Cabin"][k],
+        () => {
+          if (inspect) {
+            const fitted = Object.values(c.mods)
+              .filter((id) => D.parts[id].cat === k)
+              .map((id) => D.parts[id].name);
+            pop(
+              D.cats[k],
+              (k < 2 ? picture("b", k === 0 ? 2 : 5) : photo(c)) +
+                row("Condition", c.wear[k] + "%") +
+                bar(c.wear[k]) +
+                sub(fitted.join(" · ") || "Factory configuration") +
+                primary(
+                  "View upgrades",
+                  () => {
+                    cat = k;
+                    go("Workshop");
+                  },
+                  Wrench,
+                ),
+            );
+          } else if (fitting && previewId >= 0) {
+            const p = D.parts[previewId];
+            if (p.cat !== k)
+              return toast(
+                p.name + " does not mount here. Choose a different zone.",
+              );
+            commit(() => {
+              E.install(s, previewId);
+              previewId = -1;
+              fitting = false;
+              cue("ratchet");
+            }, "Part installed");
+          } else {
+            cat = k;
+            draw();
+          }
+        },
+        !inspect && !fitting && k === cat,
+      ),
+    )
+    .join("");
+}
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+document.addEventListener(
+  "pointermove",
+  (ev) => {
+    if (ev.pointerType !== "mouse" || reduced.matches) return;
+    const target = (ev.target as Element).closest<HTMLElement>(".hero");
+    if (target)
+      target.style.setProperty(
+        "--pan",
+        (ev.clientX / innerWidth - 0.5) * 10 + "px",
+      );
+  },
+  { passive: true },
+);
+function garageHUD(c: Car) {
+  const v = E.stats(c);
+  return `<div class="hud">${[
+    [v.hp, "WHP"],
+    [v.tq, "LB-FT"],
+    [v.acc + "s", "0–60"],
+  ]
+    .map(([v, l]) => `<div><b>${v}</b>${l}</div>`)
+    .join("")}</div>`;
+}
+
 function hero(c: Car, title: string, large = false) {
-  return `<div class="hero ${large ? "large" : ""} ${title === "Used vehicles" ? "outdoors" : ""}"><div class="roof" style="background-image:url(./art/c8.webp)"></div><div class="pose">${title.startsWith("Repair order") ? photo(c).replace("art/c", "art/d") : title === "Used vehicles" ? photo(c).replace("art/c", "art/m") : scene(c)}</div><h1 class="ribbon">${title}</h1><div class="tools">${stack.length ? btn(ic(ArrowLeft), back, "icon", "Back") : ""}${large ? btn(ic(Settings), to("Settings"), "icon", "Settings") : ""}</div></div>`;
+  return `<div class="hero ${large ? "large" : ""} ${title === "Used vehicles" ? "outdoors" : ""}"><div class="roof" style="background-image:url(./art/c8.webp)"></div><div class="pose">${title.startsWith("Repair order") ? photo(c).replace("art/c", "art/d") : title === "Used vehicles" ? photo(c).replace("art/c", "art/m") : scene(c)}${zones(c)}</div>${air}${large ? garageHUD(c) : ""}<h1 class="ribbon">${title}</h1><div class="tools">${stack.length ? btn(ic(ArrowLeft), back, "icon", "Back") : ""}${large ? btn(ic(Settings), to("Settings"), "icon", "Settings") : ""}</div></div>`;
 }
 function switcher(c: Car) {
   return btn(
@@ -241,6 +343,7 @@ function fleet() {
           act(() => {
             s.active = c.id;
             previewId = -1;
+            fitting = false;
           }),
           "fleet",
         ),
@@ -255,10 +358,10 @@ function garage(c?: Car) {
   let count = s.jobs.filter((j) => j.bay < 0).length;
   return split(
     c
-      ? hero(c, "Your garage", true)
+      ? hero(c, "Garage  /  Day " + s.day, true)
       : '<img class="cover" src="./art/c7.webp" alt="Empty bay">',
     (c
-      ? `<div class="identity">${switcher(c)}<div>Condition <b>${E.grade(c)} · ${E.condition(c)}%</b></div></div>${primary("Inspect vehicle", to("Inspect"), Search)}`
+      ? `<div class="identity">${switcher(c)}<div>${D.models[c.m].drive} &nbsp; / &nbsp; ${mileage(c)} &nbsp; / &nbsp; <b>${E.grade(c)} · ${E.condition(c)}%</b></div></div>${primary("Inspect vehicle", to("Inspect"), Search)}`
       : heading("Your garage") +
         primary("Find a vehicle", to("Market"), CarFront) +
         btn("Settings", to("Settings"))) +
@@ -338,13 +441,14 @@ function advance() {
 function jobs() {
   return wrap(
     details("Repair orders") +
-      card(
-        clocks() +
-          row(
-            "Shop tier " + E.tier(s),
-            E.rating(s).toFixed(2) + " ★ · " + s.done + " closed",
-          ),
+      '<div class="orders" style="background-image:linear-gradient(90deg,#0b0e14e8,#090e1599),url(./art/c6.webp)">' +
+      air +
+      clocks() +
+      row(
+        "Shop tier " + E.tier(s),
+        E.rating(s).toFixed(2) + " ★ · " + s.done + " closed",
       ) +
+      "</div>" +
       '<div class="pair">' +
       btn(ic(Users) + "Technicians", to("Team")) +
       btn(ic(Warehouse) + "Shop", to("Shop")) +
@@ -389,10 +493,740 @@ function jobs() {
       btn("Service history", to("History")),
   );
 }
+let focusId = -2,
+  operation = "",
+  dose = 0,
+  oilChoice = -1,
+  flash = "";
+function resetBench() {
+  focusId = -2;
+  operation = "";
+  oilChoice = -1;
+  dose = 0;
+  flash = "";
+}
+function selectPoint(id: number, mode = "") {
+  focusId = id;
+  operation = mode;
+  draw();
+}
+const picture = (set: string, index: number, alt = "") =>
+  `<img src="./art/${set}${index}.webp" alt="${alt}">`;
+function point(
+  x: number,
+  y: number,
+  label: string,
+  fn: () => void,
+  active = false,
+  done = false,
+) {
+  return `<div class="pin ${active ? "live" : ""} ${done ? "seen" : ""}" style="left:${x}%;top:${y}%">${btn("<i></i><span>" + label + "</span>", fn, "", label)}</div>`;
+}
+function instrument(value: string, label: string, ref: string, pic: string) {
+  return `<div class="meter">${pic}<div><small>${label}</small><strong>${value}</strong><small>${ref}</small></div></div>`;
+}
+function scanFace(c: Car) {
+  const t = B.scan(c);
+  return `<div class="obd" data-rpm="${t.rpm}"><div>OBD-II &nbsp; / &nbsp; ${t.code}</div><section>${[
+    [t.rpm, "RPM"],
+    [t.misfires, "Miss / min"],
+    [t.volts, "Volts"],
+    [(t.trim > 0 ? "+" : "") + t.trim + "%", "Fuel trim"],
+  ]
+    .map(([n, l]) => metric(n, l as string))
+    .join("")}</section></div>`;
+}
+setInterval(() => {
+  const el = document.querySelector<HTMLElement>(".obd");
+  if (document.hidden || !el || reduced.matches || !Number(el.dataset.rpm))
+    return;
+  const n = Number(el.dataset.rpm);
+  const variation = n === 642 ? 49 : 8;
+  el.querySelector("strong")!.textContent = String(
+    n + Math.round(variation * Math.sin(Date.now() / 416)),
+  );
+}, 530);
+function adjust(
+  target: number,
+  liquid = false,
+  start = 0,
+  kind = "Torque setting",
+) {
+  const unit = liquid ? " L" : kind === "Torque setting" ? " Nm" : " mm",
+    fmt = (n: number) => (liquid ? (n / 10).toFixed(1) : String(n));
+  return `<div class="adjust"><div>${liquid ? "Final volume" : kind} · ${fmt(target) + unit}${liquid ? "" : " ±2"}<b id="setting">${fmt(start) + unit}</b></div><section>${btn("−", () => nudge(-1), "", "Decrease")}<input id="load" type="range" min="0" max="${liquid ? 75 : 60}" value="${start}" aria-label="${liquid ? "Volume" : kind}" data-fluid="${+liquid}" data-unit="${unit}">${btn("+", () => nudge(1), "", "Increase")}</section></div>`;
+}
+function nudge(step: number) {
+  const el = $<HTMLInputElement>("#load");
+  el.value = String(+el.value + step);
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+}
+document.addEventListener("input", (ev) => {
+  const el = ev.target as HTMLInputElement;
+  if (el.id !== "load") return;
+  $("#setting").textContent =
+    el.dataset.fluid === "1"
+      ? (+el.value / 10).toFixed(1) + " L"
+      : el.value + el.dataset.unit;
+  if (el.dataset.fluid === "1") dose = +el.value;
+});
+function tray(items: number[], right: number, fn: () => void) {
+  return (
+    '<div class="tray">' +
+    items
+      .map((id) =>
+        btn(
+          picture("t", id) + B.tools[id],
+          id === right ? fn : () => toast(B.tools[id] + " · " + B.purpose[id]),
+          "",
+          B.tools[id],
+        ),
+      )
+      .join("") +
+    "</div>"
+  );
+}
+function command(fn: () => void, fx = "", next = -2, mode = "") {
+  return act(() => {
+    fn();
+    resetBench();
+    flash = fx;
+    focusId = next;
+    operation = mode;
+    cue(fx);
+  });
+}
+function oilBay(c: Car) {
+  const b = B.work(c),
+    p = B.spec(c),
+    plugOk = Math.abs(b.plug - p.plug) <= 2,
+    filterOk = b.filter === p.filter;
+  const ready = b.plug >= 0 && b.filter >= 0,
+    correct = b.grade === p.grade && b.amount === p.amount;
+  const upper = operation === "upper" || (!operation && ready && !b.dipped),
+    leak = b.dipped && (!operation || operation === "sump");
+  const cmd = (
+    k: Parameters<typeof B.oil>[2],
+    n = 0,
+    v = 0,
+    fx = "ratchet",
+    next = -2,
+    mode = "",
+  ) => command(() => B.oil(s, c, k, n, v), fx, next, mode);
+  let photo = upper ? 3 : 0,
+    pins = "",
+    panel = "",
+    title = "",
+    guide = B.functions[0];
+  const tip = (t: string) => "<p>" + t + "</p>";
+  const pick = (
+    x: number,
+    y: number,
+    label: string,
+    id: number,
+    done = false,
+  ) =>
+    point(x, y, label, () => selectPoint(id, operation), focusId === id, done);
+  if (upper) {
+    pins =
+      pick(23, 34, "Oil cap", 1, !!b.amount) +
+      pick(78, 60, "Dipstick", 2, b.dipped);
+    guide =
+      "Select the lamp to read the dipstick markings. Measure with the engine off. The upper mark is the service target. Low levels risk starvation. Too much oil can foam.";
+    title = b.amount ? "Check the level" : "Meter the refill";
+    panel = tip(
+      b.amount
+        ? "Read the dipstick, or select the oil cap to adjust volume."
+        : "Select the oil cap to connect the metered supply.",
+    );
+    if (focusId === 1) {
+      if (b.grade !== -1) oilChoice = b.grade;
+      title = "Metered oil supply";
+      panel =
+        '<div class="choices">' +
+        B.oils
+          .map((g, i) =>
+            btn(
+              g,
+              () => {
+                oilChoice = i;
+                draw();
+              },
+              oilChoice === i ? "primary" : "",
+              "",
+              b.grade >= 0 && b.grade !== i,
+            ),
+          )
+          .join("") +
+        "</div>" +
+        adjust(p.amount, true, dose || b.amount) +
+        primary(
+          b.amount ? "Adjust level" : "Pour oil",
+          () =>
+            cmd(
+              "fill",
+              oilChoice,
+              +$<HTMLInputElement>("#load").value,
+              "pour",
+            )(),
+          Gauge,
+          oilChoice < 0,
+        );
+    }
+    if (focusId === 2) {
+      panel = b.amount
+        ? b.dipped
+          ? level()
+          : tray([3, 14, 9], 3, cmd("dip", 0, 0, "check", 2, "upper"))
+        : tip("No oil on the stick. Select the cap to add oil.");
+    }
+    if (b.dipped && focusId !== 1)
+      panel += primary("Inspect seals", () => selectPoint(-2, "sump"), Eye);
+    else panel += btn("Underside", () => selectPoint(-2, "service"), "quiet");
+  } else if (leak) {
+    title = "Leak inspection";
+    pins = "";
+    guide =
+      "Inspect both seals under the lamp. A loose plug can seep. Excess torque can crush its washer. Mismatched filters may not seal.";
+    const lamp = (n: number, x: number, y: number, label: string) =>
+      point(
+        x,
+        y,
+        label,
+        b.checked & n
+          ? () => selectPoint(n, "sump")
+          : cmd("light", n, 0, "check", n, "sump"),
+        focusId === n,
+        !!(b.checked & n),
+      );
+    pins = lamp(1, 39, 60, "Plug seal") + lamp(2, 80, 42, "Filter seal");
+    const result = (n: number, ok: boolean) =>
+      b.checked & n ? (ok ? "Dry" : "Leak") : "Unchecked";
+    if (focusId === 1 || focusId === 2)
+      pins +=
+        '<div class="lampLight ' + (focusId === 2 ? "right" : "") + '"></div>';
+    if (b.checked & 1 && !plugOk) pins += '<i class="leak"></i>';
+    if (b.checked & 2 && !filterOk) pins += '<i class="leak second"></i>';
+    panel =
+      tip("Lamp on · Touch each seal to inspect.") +
+      row("Plug · " + result(1, plugOk), "Filter · " + result(2, filterOk));
+    if (b.checked & 1 && !plugOk)
+      panel += sub(
+        b.plug > p.plug
+          ? "Washer crushed. Reseat with a new seal · $3."
+          : "Low clamping load. Reseat the plug.",
+      );
+    if (b.checked & 2 && !filterOk)
+      panel += sub("Filter gasket mismatch. Recheck the filter code.");
+    if (!correct)
+      panel += tip(
+        b.grade !== p.grade
+          ? "Grade mismatch. Drain the refill."
+          : "Volume outside spec. Adjust at the cap.",
+      );
+    if (b.checked === 3 && correct && filterOk && plugOk)
+      panel += primary(
+        "Start engine · 6 min",
+        cmd("run", 0, 0, "start"),
+        Activity,
+      );
+    panel +=
+      '<div class="choices">' +
+      btn("Service seals", () => selectPoint(-2, "service")) +
+      btn("Oil level", () => selectPoint(2, "upper")) +
+      "</div>";
+  } else {
+    pins =
+      pick(39, 60, "Drain plug", 1, b.plug >= 0) +
+      pick(80, 42, "Filter", 2, b.filter >= 0);
+    title = !b.drained
+      ? "Access the sump"
+      : b.plug < 0
+        ? "Reseal the drain"
+        : b.filter < 0
+          ? "Change the filter"
+          : "Service seals";
+    panel = tip(
+      !b.drained
+        ? "Locate the drain plug underneath the engine. The kit is charged once when you drain."
+        : b.plug < 0
+          ? "Select the open drain to set the plug."
+          : "Select a component above.",
+    );
+    if (focusId === 1) {
+      if (!b.drained)
+        panel =
+          tip(
+            "Remove the plug · 6 min · " +
+              (s.stock[D.service] ? "Kit in stock" : "$19 kit"),
+          ) + tray([1, 0, 7], 0, cmd("drain", 0, 0, "drain", 1));
+      else
+        panel =
+          adjust(p.plug) +
+          primary(
+            "Seat plug" + (b.plug >= 0 ? " · rework" : ""),
+            () => cmd("plug", +$<HTMLInputElement>("#load").value)(),
+            Wrench,
+          ) +
+          (b.amount
+            ? btn("Drain refill · $12", cmd("drain", 0, 0, "drain", 1))
+            : "");
+    }
+    if (focusId === 2) {
+      guide =
+        "The filter traps debris. Match the thread and gasket code to avoid a leak.";
+      panel = !b.drained
+        ? tip("Drain the sump before removing the filter.")
+        : operation === "strap"
+          ? tip("Choose a filter" + (b.filter >= 0 ? " · $7 exchange" : "")) +
+            '<div class="choices">' +
+            B.filters
+              .map((v, i) =>
+                btn(
+                  picture("t", 13) + v,
+                  cmd("filter", i),
+                  "filterPick",
+                  v,
+                  b.filter === i,
+                ),
+              )
+              .join("") +
+            "</div>"
+          : tip("Loosen the canister without crushing it.") +
+            tray([6, 1, 11], 1, () => {
+              cue("ratchet");
+              selectPoint(2, "strap");
+            });
+    }
+    if (ready)
+      panel += btn(b.dipped ? "Inspect seals" : "Fill port", () =>
+        selectPoint(-2, b.dipped ? "sump" : "upper"),
+      );
+  }
+  function level() {
+    const diff = b.amount - p.amount;
+    return (
+      instrument(
+        (b.amount / 10).toFixed(1) + " L",
+        diff < 0 ? "Below target" : diff > 0 ? "Above target" : "At full mark",
+        B.oils[b.grade] +
+          (b.grade === p.grade ? " · Grade matched" : " · Wrong grade"),
+        picture("w", 12),
+      ) +
+      `<div class="stick"><i style="width:${Math.min(100, Math.max(3, 74 + diff * 5))}%"></i></div>`
+    );
+  }
+  const spec =
+    "Spec &nbsp; " +
+    B.oils[p.grade] +
+    " &nbsp; / &nbsp; " +
+    (p.amount / 10).toFixed(1) +
+    " L &nbsp; / &nbsp; " +
+    B.filters[p.filter];
+  const footer = [
+    b.amount ? "Refilled" : b.drained ? "Drained" : "Oil due",
+    b.plug < 0 ? (b.drained ? "Open" : "Sealed") : b.plug + " Nm",
+    B.filters[b.filter] || "Old filter",
+    b.amount ? (b.amount / 10).toFixed(1) + " L" : "No refill",
+  ].join(" &nbsp; · &nbsp; ");
+  return { photo, pins, panel, title, guide, spec, footer };
+}
+const sites: Record<number, [number, number, string]> = {
+  1: [84, 53, "Airbox"],
+  2: [54, 34, "Wipers"],
+  7: [28, 72, "Alternator"],
+  8: [88, 25, "Ground"],
+  9: [48, 45, "Belt"],
+  10: [29, 44, "Flow"],
+  11: [81, 26, "Relay"],
+  12: [55, 79, "Radiator"],
+  16: [62, 42, "Link"],
+  17: [73, 78, "Arm"],
+  18: [43, 19, "Mount"],
+  19: [26, 68, "Compressor"],
+  20: [54, 21, "Cabin"],
+  21: [61, 78, "Condenser"],
+  22: [78, 39, "MAF"],
+  23: [58, 20, "Duct"],
+  24: [37, 43, "Fuel rail"],
+  25: [87, 29, "Battery"],
+  26: [43, 68, "Starter"],
+  27: [61, 23, "Relay"],
+  28: [28, 55, "Gate"],
+  29: [71, 29, "Pipe"],
+  30: [53, 72, "Turbo"],
+  3: [35, 33, "Coil"],
+  4: [57, 38, "Plug"],
+  5: [72, 13, "Injector"],
+  6: [47, 69, "Cylinder"],
+  13: [27, 42, "Rotor"],
+  14: [60, 56, "Pads"],
+  15: [72, 19, "Caliper"],
+};
+function partView(c: Car, i: number) {
+  const idx: Record<number, number> = {
+    14: 0,
+    13: 2,
+    15: 4,
+    4: 6,
+    3: 8,
+    1: 10,
+  };
+  const bad = i === c.fault && !c.tried.includes(i);
+  if (i in idx) return picture("w", idx[i] + Number(bad), D.faults[i].name);
+  return bad && (i === 8 || i === 23)
+    ? picture("w", i === 8 ? 15 : 14)
+    : partPic(D.service + i);
+}
+function scope(c: Car, i: number) {
+  const v = B.reading(c, i),
+    f = D.faults[i],
+    value = Number(v.n);
+  const dial = i === 13,
+    travel = i === 15,
+    lining = i === 14;
+  const description = dial
+    ? "Rotate the disc. Compare peak-to-peak movement against the limit."
+    : travel
+      ? "Move the caliper through its stroke. Check how far it slides before it binds."
+      : lining
+        ? "Move the probe across the pad from the outer edge to the thinnest area."
+        : B.functions[i];
+  const slider = dial || travel || lining;
+  const tool = dial
+    ? "Disc rotation"
+    : travel
+      ? "Slide effort"
+      : "Probe position";
+  const extra =
+    i === 3
+      ? row("Before swap", "CYL 2") + row("After swap", "CYL " + v.n)
+      : i === 6 || i === 5
+        ? row(
+            "Cylinders 1 / 2 / 3 / 4",
+            i === 6
+              ? "170 / " + v.n + " / 174 / 171 psi"
+              : "21 / " + v.n + " / 22 / 23 kPa",
+          )
+        : "";
+  pop(
+    f.test,
+    `<div class="probe">${partView(c, i)}${slider ? "<i></i>" : ""}</div>` +
+      row(v.label, v.n + " " + v.unit) +
+      sub(v.ref + " · " + v.detail) +
+      extra +
+      (slider
+        ? `<div class="adjust"><div>${tool}<b id="probeVal"></b></div><input type="range" id="probe" min="0" max="100" value="${dial ? 0 : 100}" aria-label="${tool}"></div>`
+        : "") +
+      "<p>" +
+      description +
+      "</p>" +
+      sub("Simulated readings · for gameplay only."),
+  );
+  if (!slider) return;
+  const el = $<HTMLInputElement>("#probe");
+  const update = () => {
+    const u = +el.value / 100;
+    const reading = dial
+      ? (value * (1 - Math.cos(u * Math.PI * 2))) / 2
+      : travel
+        ? Math.min(u * 11.8, value)
+        : value + (1 - u) * (value < 3 ? 1.3 : 0.3);
+    $("#probeVal").textContent =
+      (dial ? Math.round(u * 360) + "° · " : "") +
+      reading.toFixed(dial ? 3 : 1) +
+      " mm";
+    const img = $(".probe img"),
+      line = $(".probe i");
+    if (dial) {
+      img.style.transform = "rotate(" + u * 360 + "deg)";
+      line.style.left = "75%";
+    } else if (travel) {
+      img.style.transform = "translateX(" + (reading * 2 - 12) + "px)";
+      line.style.left = 41 + reading * 1.5 + "%";
+    } else line.style.left = 20 + u * 60 + "%";
+  };
+  el.oninput = update;
+  update();
+}
+
+function measurement(c: Car, i: number) {
+  const v = B.reading(c, i);
+  return (
+    btn(
+      instrument(
+        v.n + " " + v.unit,
+        v.label,
+        "Ref · " + v.ref,
+        partView(c, i),
+      ) + ic(Search, 18),
+      () => scope(c, i),
+      "openmeter",
+      "Explore " + v.label,
+    ) +
+    sub(
+      v.detail +
+        (i === 13
+          ? " · Disc " +
+            (B.rotorThickness(c) - (B.work(c).machined ? 0.6 : 0)).toFixed(2) +
+            " mm"
+          : ""),
+    )
+  );
+}
+function diagnosticBay(c: Car, j?: Job) {
+  const b = B.work(c),
+    g = E.defect(c).g,
+    brake = g === 4 || g === 5,
+    pending = B.pending(c),
+    lift = brake && !b.lifted && !pending;
+  const i = pending ? c.tried.at(-1)! : focusId,
+    f = D.faults[i],
+    t = E.testInfo(f ? i : -1, s, c),
+    done = i in c.evidence;
+  const photo = lift ? 4 : g === 5 ? 5 : brake ? 1 : c.fault === 2 ? -1 : 2;
+  const list = g ? E.tests(c).slice(1) : [c.fault];
+  let pins = "",
+    panel = "",
+    title = "",
+    guide =
+      "Select an area and match the instrument to the test. Compare readings with the reference. Codes describe symptoms. A replacement that fails verification costs parts and labor.";
+  const spec = g ? D.symptoms[g] : E.defect(c).name + " · scheduled service";
+  const footer = c.log[0]?.startsWith("Verification failed")
+    ? "Symptom remains · review evidence"
+    : Object.keys(c.evidence).length +
+      " tests recorded · " +
+      usd(c.spent) +
+      " spent";
+  if (lift) {
+    pins = point(50, 47, "Wheel", () => selectPoint(50), i === 50);
+    title = "Front wheel";
+    guide =
+      "Use the impact tool to free the lugs. The final road test includes remounting the wheel.";
+    panel =
+      i === 50
+        ? sub("Select a tool to release the lug nuts.") +
+          tray(
+            [6, 7, 1],
+            7,
+            command(() => B.wheel(s, c), "impact"),
+          )
+        : "<p>Select the wheel to access the front brakes.</p>";
+  } else {
+    pins = list
+      .map((k) => {
+        const loc = sites[k];
+        if (!loc) return "";
+        return point(...loc, () => selectPoint(k), k === i, k in c.evidence);
+      })
+      .join("");
+    if (pending && b.loose === -1) {
+      title = "Verify the repair";
+      guide =
+        "Repeat the original operating conditions. A remaining symptom means another cause is still present. Unnecessary parts and labor are at your expense.";
+      panel =
+        instrument("Fitted", f.name, "Verification · 6 min", partView(c, i)) +
+        primary(
+          brake
+            ? "Refit & road test"
+            : g
+              ? "Start & retest"
+              : "Check operation",
+          command(() => B.confirmWork(s, c), brake ? "impact" : "start"),
+          Activity,
+        );
+    } else if (i === -1) {
+      title = "Live scanner";
+      panel =
+        scanFace(c) + sub("Compare the data with a component test above.");
+      guide =
+        "A positive trim means the controller adds fuel. A cylinder code locates a symptom. Check spark, fuel and compression separately.";
+    } else if (f && list.includes(i)) {
+      title = f.name;
+      guide =
+        B.functions[i] +
+        " " +
+        B.tools[B.instruments[i]] +
+        " · " +
+        B.purpose[B.instruments[i]];
+      const tool = B.instruments[i],
+        cut = operation === "cut";
+      if (operation === "fit" || cut || b.loose !== -1) {
+        title =
+          b.loose !== -1
+            ? "Mount out of spec"
+            : cut
+              ? "Machine disc"
+              : "Fit " + f.name;
+        panel =
+          sub(
+            b.loose !== -1
+              ? "Adjust mounting · 3 min · part retained"
+              : cut
+                ? "After cut " +
+                  (B.rotorThickness(c) - 0.6).toFixed(2) +
+                  " mm · $12 · 44 min"
+                : (E.prepaid(j)
+                    ? "Customer supplied"
+                    : s.stock[D.service + i]
+                      ? "From inventory"
+                      : price(f.cost)) +
+                  " · " +
+                  f.mins +
+                  " min · Incorrect work is at your expense.",
+          ) +
+          adjust(B.torque(i), false, 0, B.settingName(i)) +
+          primary(
+            b.loose !== -1
+              ? "Correct setting"
+              : cut
+                ? "Cut & refit"
+                : "Install part",
+            () =>
+              command(
+                () =>
+                  B.fitService(
+                    s,
+                    c,
+                    i,
+                    +$<HTMLInputElement>("#load").value,
+                    cut,
+                  ),
+                cut ? "impact" : "ratchet",
+              )(),
+            Wrench,
+          );
+        if (!pending)
+          panel += btn("Back to test", () => selectPoint(i), "quiet");
+      } else {
+        const tools = [tool, (tool + 3) % 12, (tool + 8) % 12].sort(
+          (a, b) => ((a * 31 + i * 7) % 17) - ((b * 31 + i * 7) % 17),
+        );
+        panel = done
+          ? measurement(c, i)
+          : sub(t.name + " · " + t.minutes + " min · " + price(t.cost)) +
+            (s.levelTools < t.tool
+              ? sub("Needs " + D.tools[t.tool])
+              : tray(
+                  tools,
+                  tool,
+                  command(() => E.test(s, c, i), "check", i),
+                ));
+        if (c.tried.includes(i))
+          panel += sub("Already fitted · symptom remains");
+        else if (done || (g && Object.keys(c.evidence).length)) {
+          if (s.levelTools < f.level || s.bays <= f.level)
+            panel += sub(
+              "Requires bay " + (f.level + 1) + " and " + D.tools[f.level],
+            );
+          else {
+            panel +=
+              '<div class="choices">' +
+              btn(
+                "Replace · " +
+                  (E.prepaid(j)
+                    ? "Supplied"
+                    : s.stock[D.service + i]
+                      ? "Stock"
+                      : price(f.cost)),
+                () => selectPoint(i, "fit"),
+                done ? "primary" : "",
+              ) +
+              (i === 13 && done
+                ? btn(
+                    "Resurface",
+                    () => selectPoint(i, "cut"),
+                    "",
+                    "",
+                    !B.canCut(c),
+                  )
+                : "") +
+              "</div>";
+            if (i === 13 && done)
+              panel += sub("Cut −0.60 mm · minimum 22.00 mm");
+          }
+        }
+      }
+    } else {
+      title =
+        g === 5
+          ? "Front suspension"
+          : brake
+            ? "Front brake assembly"
+            : "Select a component";
+      panel =
+        "<p>" +
+        (c.log[0]?.startsWith("Verification failed")
+          ? "Complaint persists. Compare another component with its reference."
+          : g === 5
+            ? "Check the link, arm and upper mount."
+            : brake
+              ? "Check disc runout, pad lining and caliper travel."
+              : g
+                ? "Tap a marker to inspect a component or connect the scanner."
+                : "Select the service area to inspect the old part.") +
+        "</p>";
+    }
+    if (g && !pending && i !== -1 && !operation)
+      panel += btn(
+        ic(Activity, 18) +
+          (c.evidence[-1]
+            ? "OBD-II · " + B.scan(c).code
+            : "OBD-II scan · 5 min"),
+        c.evidence[-1]
+          ? () => selectPoint(-1)
+          : command(() => E.test(s, c, -1), "check", -1),
+        "scanBtn",
+      );
+  }
+  if (pending) pins = "";
+  return { photo, pins, panel, title, guide, spec, footer };
+}
+function bay(c: Car, j?: Job) {
+  const oil = c.fault === 0 && !c.tried.length;
+  const v = oil ? oilBay(c) : diagnosticBay(c, j);
+  const fx = flash;
+  flash = "";
+  const help = () =>
+    pop(
+      "Field guide",
+      heading(v.title) +
+        "<p>" +
+        v.guide +
+        "</p>" +
+        sub(
+          "Game specifications only. Use manufacturer service information for real vehicles.",
+        ) +
+        row("Time left today", E.capacity - s.used + " min") +
+        row("Spent", usd(c.spent)) +
+        (j ? row("Agreed labor", usd(E.quote(j))) : "") +
+        Object.entries(c.evidence)
+          .map(([k, r]) => sub(E.testInfo(+k).name + " · " + esc(r)))
+          .join("") +
+        c.log
+          .slice(0, 5)
+          .map((l) => sub(esc(l)))
+          .join("") +
+        (j
+          ? btn(
+              "Close unresolved",
+              () =>
+                ask(
+                  "Return vehicle unresolved?",
+                  "No payout or XP. The customer will leave a one-star review.",
+                  "Return vehicle",
+                  act(() => E.close(s, j, false), "", "Jobs"),
+                ),
+              "quiet",
+            )
+          : ""),
+    );
+  return `<div class="station ${fx}"><div class="bayhead">${btn(ic(ArrowLeft), back, "icon", "Back")}<div><small>${j ? "ORDER #" + c.id : "PROJECT"} &nbsp; / &nbsp; ${c.minutes}${j ? " of " + j.book + " book" : ""} min</small><h1>${carName(c)}</h1></div>${btn(ic(BookOpen), help, "icon", "Field guide")}</div><div class="benchview"><div class="camera">${v.photo < 0 ? photo(c) : picture("b", v.photo, v.title)}${v.pins}<div class="fluid"></div>${fx === "ratchet" || fx === "impact" || fx === "check" ? '<div class="toolFx">' + picture("t", fx === "ratchet" ? 12 : fx === "impact" ? 7 : oil ? 3 : (B.instruments[focusId] ?? 8)) + "</div>" : ""}</div><div class="strip">${v.spec}</div></div><div class="console"><div class="baymeta">${v.footer}</div><h2>${v.title}</h2>${v.panel}</div></div>`;
+}
+
 function diagnosis(c: Car, j?: Job) {
   const f = E.defect(c),
-    locked = j && j.bay < 0,
-    pre = E.prepaid(j);
+    locked = j && j.bay < 0;
   let info =
     heading(carName(c)) +
     sub(mileage(c) + " · " + D.models[c.m].motor) +
@@ -436,121 +1270,18 @@ function diagnosis(c: Car, j?: Job) {
         btn("Assign technician", () => assignList(j)) +
         sub("Owner work uses simulated minutes. Staff work on real shifts."),
     );
-  if (!c.verified) {
-    if (f.g)
-      info +=
-        heading("Diagnostic tests") +
-        E.tests(c)
-          .map((i) => {
-            let t = E.testInfo(i, s, c),
-              r = c.evidence[i];
-            return btn(
-              ic(r ? Check : Activity) +
-                "<span>" +
-                t.name +
-                sub(
-                  r
-                    ? esc(r)
-                    : t.minutes +
-                        " min · " +
-                        price(t.cost) +
-                        (s.levelTools < t.tool
-                          ? " · Needs " + D.tools[t.tool]
-                          : ""),
-                ) +
-                "</span>" +
-                (!r ? ic(ChevronRight) : ""),
-              () =>
-                ask(
-                  t.name,
-                  "Uses " +
-                    t.minutes +
-                    " simulated minutes and " +
-                    price(t.cost) +
-                    " in supplies. Results stay on this vehicle.",
-                  "Run test",
-                  act(() => E.test(s, c, i), "Observation recorded"),
-                ),
-              "link observed",
-              "",
-              !!r || s.levelTools < t.tool,
-            );
-          })
-          .join("");
-    if (c.tried.length)
-      info += card(
-        c.log
-          .slice(0, c.tried.length * 2)
-          .map((t) => sub(esc(t)))
-          .join(""),
-      );
-    if (c.log[0]?.startsWith("Fitted"))
-      info += primary(
-        "Verify repair · 6 min",
-        act(() => E.verify(s, c)),
-        Check,
-      );
-    if (!f.g || Object.keys(c.evidence).length)
-      info += btn(
-        f.g ? "Propose repair" : "Perform " + f.name,
-        () => {
-          pop(
-            "Repair proposal",
-            E.tests(c)
-              .filter((i) => i >= 0 && (f.g || i === c.fault))
-              .map((i) => {
-                let p = D.faults[i],
-                  source = pre
-                    ? "Customer supplied"
-                    : s.stock[D.service + i]
-                      ? "In stock · " + price(p.cost) + " basis"
-                      : price(p.cost);
-                if (
-                  c.tried.includes(i) ||
-                  s.levelTools < p.level ||
-                  s.bays <= p.level
-                )
-                  return card(
-                    row(
-                      p.name,
-                      c.tried.includes(i)
-                        ? "Already fitted"
-                        : "Requires " +
-                            D.bays[p.level] +
-                            " bay & " +
-                            D.tools[p.level],
-                    ),
-                  );
-                return link(
-                  p.name,
-                  source + " · " + p.mins + " min",
-                  () =>
-                    ask(
-                      "Fit " + p.name + "?",
-                      source +
-                        " · " +
-                        p.mins +
-                        " min. " +
-                        (j
-                          ? "Agreed labor " +
-                            usd(E.quote(j)) +
-                            ". Only the necessary part is billable. "
-                          : "") +
-                        "Incorrect work is at your expense.",
-                      "Fit part",
-                      act(() => E.repair(s, c, i), "Part installed"),
-                    ),
-                  Wrench,
-                );
-              })
-              .join(""),
-          );
-        },
-        c.log[0]?.startsWith("Fitted") ? "" : "primary",
-      );
-  } else {
+  if (!c.verified) return bay(c, j);
+  else {
+    info +=
+      c.fault === 0
+        ? sub(
+            c.bench?.dipped
+              ? "Oil level verified · seals dry"
+              : "Service verified",
+          )
+        : measurement(c, c.fault) + (f.g === 1 ? scanFace(c) : "");
     info += card(
-      '<b class="green">Verified · complaint resolved</b>' +
+      '<b class="green success">Verified · complaint resolved</b>' +
         sub(f.name + " · " + c.minutes + " min actual") +
         (j
           ? row("Labor", usd(E.quote(j))) +
@@ -566,18 +1297,6 @@ function diagnosis(c: Car, j?: Job) {
         )
       : primary("Back to garage", () => go("Garage", 0, true));
   }
-  if (j && !c.verified)
-    info += btn(
-      "Close unresolved",
-      () =>
-        ask(
-          "Return vehicle unresolved?",
-          "No payout or XP. The customer will leave a one-star review.",
-          "Return vehicle",
-          act(() => E.close(s, j, false), "", "Jobs"),
-        ),
-      "quiet",
-    );
   return split(
     hero(c, j ? "Repair order #" + c.id : "Project diagnostics"),
     info,
@@ -797,22 +1516,28 @@ function workshop(c: Car) {
                 act(() => {
                   E.install(s, i, true);
                   previewId = -1;
+                  fitting = false;
                 }, "Stock configuration restored"),
               )
             : E.fit(c, i)
               ? sub(E.fit(c, i))
-              : primary(
-                  "Install · " + (s.stock[i] ? "from stock" : price(p.cost)),
-                  act(() => {
-                    E.install(s, i);
-                    previewId = -1;
-                  }, "Part installed"),
-                  Wrench,
-                )) +
+              : fitting
+                ? sub(
+                    "Tap the mounting area on the vehicle to install this part.",
+                  )
+                : primary(
+                    "Install · " + (s.stock[i] ? "from stock" : price(p.cost)),
+                    () => {
+                      fitting = true;
+                      draw(true);
+                    },
+                    Wrench,
+                  )) +
           btn(
             "Cancel preview",
             () => {
               previewId = -1;
+              fitting = false;
               draw();
             },
             "quiet",
@@ -821,7 +1546,14 @@ function workshop(c: Car) {
       )
     : "";
   return split(
-    hero(view, p && !worn ? "Preview · " + p.name : "Workshop"),
+    hero(
+      view,
+      fitting
+        ? "Select mount"
+        : p && !worn
+          ? "Preview · " + p.name
+          : "Workshop",
+    ),
     switcher(c) +
       performance(view) +
       '<div class="pair">' +
@@ -837,6 +1569,7 @@ function workshop(c: Car) {
             () => {
               cat = k;
               previewId = -1;
+              fitting = false;
               draw();
             },
             cat === k ? "on" : "",
@@ -865,6 +1598,7 @@ function workshop(c: Car) {
                     c.mods[q.slot] === k ? "green" : "amber",
                   ),
                 () => {
+                  fitting = false;
                   previewId = k;
                   draw();
                   window.scrollTo({ top: 0 });
@@ -965,6 +1699,7 @@ function dyno(c: Car) {
         "Run dyno test · $75",
         act(() => {
           E.run(s);
+          cue("dyno");
           runId = 0;
         }, "Pull recorded"),
         ChartSpline,
@@ -1386,6 +2121,19 @@ function settings() {
   return wrap(
     details("Settings") +
       card(
+        row(
+          "Sound",
+          btn(
+            muted() ? "Unmute" : "Mute all",
+            () => {
+              toggle();
+              draw();
+            },
+            "quiet",
+          ),
+        ) + mixer(),
+      ) +
+      card(
         row("Available funds", usd(s.cash)) +
           row("Shop level " + lv, s.xp + " XP") +
           sub(
@@ -1419,7 +2167,7 @@ function settings() {
       link("Reset garage", "Erase current progress", reset, Trash2) +
       heading("How to play") +
       card(
-        "Start in Jobs. Accept a service order, fit the requested part, verify, then invoice. On diagnostic work, compare observations before buying parts." +
+        "Start in Jobs. Tap the component markers, choose tools and compare readings. Tap a measurement to explore it. The book icon opens the field guide. Verify your work before invoicing." +
           sub(
             "Each day gives you 480 simulated minutes. End the day in Jobs for new customers. A supplied filter job offers recovery on a tight budget.",
           ) +
@@ -1433,7 +2181,7 @@ function settings() {
             "Simplified simulation for play only. No real vehicle service guidance.",
           ),
       ) +
-      sub("MOTORWORKS · 1.0 staging · local autosave"),
+      sub("MOTORWORKS · 1.1 staging · local autosave"),
   );
 }
 function page() {
@@ -1503,7 +2251,19 @@ function draw(top = false) {
       "Settings and level",
     ) +
     "</div>";
+  const prev = main.dataset.page;
+  main.dataset.page = screen;
   main.innerHTML = embed(page());
+  if (!reduced.matches && (top || prev !== screen))
+    main.animate(
+      [
+        { opacity: 0.25, transform: "translateY(8px)" },
+        { opacity: 1, transform: "none" },
+      ],
+      { duration: 230, easing: "ease-out" },
+    );
+  if (main.querySelector(".station") && scrollY > 0) window.scrollTo(0, 0);
+
   document.title = "MOTORWORKS · " + screen;
   let section = tabs.includes(screen)
     ? screen
@@ -1603,6 +2363,9 @@ async function commit(
       const cur = broken ? null : load();
       if (cur && cur.s.rev !== s.rev) {
         s = cur.s;
+        resetBench();
+        previewId = -1;
+        fitting = false;
         draw();
         if (!tick) toast("Save updated in another tab. Try again.");
         return;

@@ -2,7 +2,7 @@
   "name": "motorworks",
   "private": true,
   "type": "module",
-  "version": "1.0.0-rc.1",
+  "version": "1.1.0-rc.1",
   "scripts": {
     "build": "tsc && vite build && node pack.mjs",
     "test": "node --test tests/*.mjs",

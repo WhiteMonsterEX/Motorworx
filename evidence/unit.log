@@ -1,0 +1,33 @@
+
+> motorworks@1.1.0-rc.1 test
+> node --test tests/*.mjs
+
+✔ fresh opening, three real invoices, one payout each, rating and growth (7.188096ms)
+✔ same scan, stable observations, costly rework, failure and recovery (1.375088ms)
+✔ all templates usable with required tools and compatible model (6.521638ms)
+✔ service minutes cap and next day resume, no unlocked advanced work early (0.354896ms)
+✔ market and project accounting with single purchase and sale (0.952771ms)
+✔ parts, compound stats, dyno relationship, preview, persistence (22.043889ms)
+✔ employee qualification, reservation, payroll and XP, reopen and rollback (2.3618ms)
+✔ overnight carry, no simulated day credit, off-duty pause and seeded error (1.000523ms)
+✔ central zone DST, multi-day idle, host timezone independent (1.2831ms)
+✔ unpaid or underpaid workers warn and resign, no free labor (1.420016ms)
+✔ late shop can earn through limited appointments, finite time and reserved orders (0.977238ms)
+✔ corruption and unsupported save versions rejected before replacement (1.837998ms)
+✔ qualifications and task cost cannot be bypassed through a day change (0.927131ms)
+✔ initial v1 export loads after diagnostic tier field was added (0.428318ms)
+✔ oil • dry start blocked, metered refill, leak check, single kit and original 26 minutes (27.079558ms)
+✔ oil • incorrect material, seal, grade and fill require actual correction and incur costs (0.872469ms)
+✔ brakes • machining uses thickness, no rotor inventory charge, bad adjustment needs rework (1.080433ms)
+✔ engine • code not conclusive, wrong repair remains measurable, fix and retest (1.234446ms)
+✔ catalog · every measurement, reference, instrument and procedure, before and after save (22.172688ms)
+✔ v1 fitted project can retest even after an upgrade log entry (0.562681ms)
+✔ partial oil and seal state survives rollover and rejects inconsistent imports (0.874833ms)
+ℹ tests 21
+ℹ suites 0
+ℹ pass 21
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 310.692411
